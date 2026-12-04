@@ -233,7 +233,7 @@ test('settle-up: one line per player says what they do, winners and losers apart
     '• Stephen **+$208** · gets $208 → `98-7654-3210987-00`',
     '• Nick **+$16** · pays Daniel H $684 ($1200 bank buy-ins − $500 sent back − their $16 win), sends Alvin $400 back, sends Simon $100 back',
   ].join('\n'));
-  const losers = msg.slice(msg.indexOf('💸 **Losers**')).trim();
+  const losers = msg.slice(msg.indexOf('💸 **Losers**'), msg.indexOf('_New here')).trim();
   assert.equal(losers, [
     '💸 **Losers**',
     '• Min **−$320** · took $780 cash',
@@ -318,8 +318,24 @@ test('4/12: the whole post, short, with winners and losers apart', () => {
     '• Stephen **−$500** · pays Min $1300 ($1300 bank buy-ins − $500 sent back + $500 own loss), sends Daniel H $500 back',
     '• George **−$800** · ✅ settled',
     '',
+    '_New here? Run `/help`._',
+    '',
   ].join('\n'));
   assert.ok(msg.length < 700);
+});
+
+test('the /help hint sits under the results, above the streaks, and can be left off', () => {
+  const accts = {};
+  const msg = formatResultsMessage(dec4(), computePerPlayerResults(dec4()), accts);
+  assert.ok(msg.endsWith('✅ settled\n\n_New here? Run `/help`._\n'));
+  const bare = formatResultsMessage(dec4(), computePerPlayerResults(dec4()), accts, { help: false });
+  assert.doesNotMatch(bare, /New here/);
+  assert.ok(bare.endsWith('✅ settled\n'));
+  // Edited into an old post, the hint appears once, above the streaks.
+  const old = `🎲 **Session results — 2026-12-04**\nold${STREAK_TAIL}`;
+  const edited = rebuildResultsMessage(old, msg);
+  assert.equal(edited.match(/New here/g).length, 1);
+  assert.ok(edited.indexOf('New here') < edited.indexOf('Streak watch'));
 });
 
 test('4/12: the money adds up for Min', () => {

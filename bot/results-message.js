@@ -40,6 +40,8 @@ function signed(n) {
   return `${n >= 0 ? '+' : '−'}${dollars(n)}`;
 }
 
+const HELP_LINE = '_New here? Run `/help`._';
+
 const round2 = (n) => Math.round(n * 100) / 100;
 const some = (n) => (Number(n) || 0) > 0.005;
 
@@ -145,7 +147,7 @@ function legacyLine(player, s, bankName, bankAccounts) {
  * they have to do about it, winners and losers kept apart. Everything someone
  * needs is on their own line, so nobody cross-checks a second list.
  */
-function formatResultsMessage(session, results, bankAccounts) {
+function formatResultsMessage(session, results, bankAccounts, { help = true } = {}) {
   const winners = results.filter((r) => r.profit > 0.005);
   const losers = results.filter((r) => r.profit < -0.005);
   const evens = results.filter((r) => Math.abs(r.profit) <= 0.005);
@@ -224,7 +226,12 @@ function formatResultsMessage(session, results, bankAccounts) {
       : `💳 Bank buy-ins ${dollars(collectedAmount)}: ${collector || 'whoever collected them'} pays ${bankName}\n`;
   }
 
-  return msg.replace(/\n+$/, '\n');
+  msg = msg.replace(/\n+$/, '\n');
+  // A help command nobody thinks to run is worth nothing, so point at it from
+  // the one message everyone reads. It sits under the results, above the
+  // streaks, and is the first thing dropped if the post runs long.
+  if (help) msg += `\n${HELP_LINE}\n`;
+  return msg;
 }
 
 /**
@@ -279,8 +286,8 @@ function rebuildResultsMessage(original, rebuilt) {
   let tail = '';
   const streakAt = text.indexOf(STREAK_HEADING);
   if (streakAt !== -1) tail = text.slice(streakAt);
-  // Posts from before the short format ended with a /help hint; it goes on
-  // the next edit, the same as it no longer goes on new posts.
+  // Older posts put the /help hint after the streaks. The new body carries it
+  // above them, so drop the old copy rather than show it twice.
   if (tail.endsWith(HELP_HINT)) tail = tail.slice(0, -HELP_HINT.length);
 
   return `${above}${rebuilt}${tail}`.slice(0, DISCORD_LIMIT);
