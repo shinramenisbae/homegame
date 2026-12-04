@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { computePerPlayerResults, formatResultsMessage, rebuildResultsMessage, isResultsPost } from './results-message.js';
+import { computePerPlayerResults, formatResultsMessage, rebuildResultsMessage, isResultsPost, playerMentionIds } from './results-message.js';
 
 // Two winners and a loser; Daniel H won the most, Stephen won less.
 const session = (over = {}) => ({
@@ -213,7 +213,7 @@ test('settle-up: lists who pays the banker, netting the collector', () => {
   const pay = msg.slice(msg.indexOf('💸 **Pay Daniel H**'), msg.indexOf('🏦 **Daniel H pays**'));
   assert.equal(pay.trim(), [
     '💸 **Pay Daniel H**',
-    '• Nick $684 (bank buy-ins, less their $16 win)',
+    '• Nick $684 ($1200 bank buy-ins − $500 sent back − their $16 win)',
     '• Leo $500',
     '• Adam $74 (cash change)',
     '• Jordan $16 (cash change)',
@@ -254,7 +254,50 @@ test('settle-up: older sessions keep the message they had', () => {
 
 test('settle-up: a session settled the old way routes everything via the banker', () => {
   const msg = messageFor({ ...friday(), collectorRefunds: 0 });
-  assert.match(msg, /• Nick \$1184 \(bank buy-ins, less their \$16 win\)/);
+  assert.match(msg, /• Nick \$1184 \(\$1200 bank buy-ins − their \$16 win\)/);
   assert.match(msg, /• Alvin \$395\n/);
   assert.doesNotMatch(msg, /🔁/);
+});
+// 4/12: Stephen collects the bank buy-ins and lost $500 on credit himself.
+// "$1300 (bank buy-ins)" read as if the buy-ins alone were $1300.
+const dec4 = () => session({
+  date: '2026-12-04',
+  bankPlayerId: 'p-min',
+  cashInFifties: 1,
+  collectorRefunds: 1,
+  creditCollector: 'Stephen',
+  players: [
+    { id: 'p-alvin', name: 'Alvin', buyIns: [{ amount: 500, method: 'credit' }], cashOut: { amount: 0 } },
+    { id: 'p-dh', name: 'Daniel H', cashPaid: 0, buyIns: [{ amount: 500, method: 'credit' }, { amount: 500, method: 'bank' }], cashOut: { amount: 1162 } },
+    { id: 'p-dy', name: 'Daniel Y', cashPaid: 0, buyIns: [{ amount: 500, method: 'credit' }], cashOut: { amount: 698 } },
+    { id: 'p-george', name: 'George', buyIns: [{ amount: 500, method: 'credit' }, { amount: 800, method: 'bank' }], cashOut: { amount: 500 } },
+    { id: 'p-jordan', name: 'Jordan', cashPaid: 650, buyIns: [{ amount: 1000, method: 'cash' }], cashOut: { amount: 576 } },
+    { id: 'p-leo', name: 'Leo', cashPaid: 0, buyIns: [{ amount: 500, method: 'credit' }], cashOut: { amount: 595 } },
+    { id: 'p-min', name: 'Min', buyIns: [{ amount: 500, method: 'credit' }], cashOut: { amount: 1435 } },
+    { id: 'p-nick', name: 'Nick', cashPaid: 0, buyIns: [{ amount: 100, method: 'credit' }], cashOut: { amount: 934 } },
+    { id: 'p-stephen', name: 'Stephen', buyIns: [{ amount: 500, method: 'credit' }], cashOut: { amount: 0 } },
+  ],
+});
+
+test('settle-up: the collector line spells out buy-ins, refunds and their own loss', () => {
+  const msg = messageFor(dec4());
+  assert.match(msg, /• Stephen \$1300 \(\$1300 bank buy-ins − \$500 sent back \+ \$500 own loss\)/);
+  assert.match(msg, /🔁 Stephen → Daniel H \$500 \(their bank buy-in back\)/);
+  assert.match(msg, /✅ \*\*Done\*\*: George/);
+});
+
+test('settle-up: on 4/12 the money adds up for Min', () => {
+  // In: 1300 + 500 + 74, plus $350 cash left on the table. Out: 834 + 198 + 162 + 95.
+  const msg = messageFor(dec4());
+  const sum = (section) => [...section.matchAll(/\$(\d+(?:\.\d+)?)/g)].reduce((t, m) => t + Number(m[1]), 0);
+  const pay = msg.slice(msg.indexOf('💸 **Pay Min**'), msg.indexOf('🏦 **Min pays**')).replace(/\(.*\)/g, '');
+  const out = msg.slice(msg.indexOf('🏦 **Min pays**'), msg.indexOf('🔁'));
+  assert.equal(sum(pay) + 350 - sum(out), 935);
+});
+
+test('playerMentionIds: linked players in seat order, once each, unlinked skipped', () => {
+  const links = { u1: 'Leo', u2: 'Daniel H', u3: 'Leo', u4: 'Ghost' };
+  assert.deepEqual(playerMentionIds(session(), links), ['u2', 'u1']);
+  assert.deepEqual(playerMentionIds(session(), {}), []);
+  assert.deepEqual(playerMentionIds({}, links), []);
 });
