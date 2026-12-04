@@ -68,16 +68,22 @@ function settleUpSection(session, settlements, bankName, cashSaved) {
   for (const r of settlements) {
     if (r.playerName === bankName) continue;
     let owes = r.bankOwed + r.changeOwed;
-    const why = [];
-    if (r.changeOwed > 0.005) why.push('cash change');
+    let why = '';
+    if (r.changeOwed > 0.005) why = 'cash change';
     if (r.playerName === collector && collectorOwes > 0.005) {
       owes += collectorOwes;
-      why.push('bank buy-ins');
-      if (r.bankReceived > 0.005) why.push(`less their ${dollars(r.bankReceived)} win`);
+      // The collector's amount mixes the buy-ins they hold with their own
+      // result, so spell out the sum. A bare "(bank buy-ins)" next to $1300
+      // read as "the buy-ins are $1300" when $500 of it was their own loss.
+      why = `${dollars(collected)} bank buy-ins`;
+      if (refunded > 0.005) why += ` − ${dollars(refunded)} sent back`;
+      if (r.bankOwed > 0.005) why += ` + ${dollars(r.bankOwed)} own loss`;
+      if (r.changeOwed > 0.005) why += ` + ${dollars(r.changeOwed)} cash change`;
+      if (r.bankReceived > 0.005) why += ` − their ${dollars(r.bankReceived)} win`;
       collectorOwes = 0;
     }
     const net = round2(owes - r.bankReceived);
-    if (net > 0.005) pay.push({ amount: net, line: `• ${r.playerName} ${dollars(net)}${why.length ? ` (${why.join(', ')})` : ''}` });
+    if (net > 0.005) pay.push({ amount: net, line: `• ${r.playerName} ${dollars(net)}${why ? ` (${why})` : ''}` });
     else if (net < -0.005) paidOut.push({ amount: -net, line: `• ${r.playerName} ${dollars(-net)}` });
     else if (!(r.collectorRefund > 0.005)) done.push(r.playerName);
   }
@@ -221,6 +227,29 @@ function formatResultsMessage(session, results, bankAccounts) {
   return msg;
 }
 
+/**
+ * Discord user ids of everyone who played the session and is linked, in seat
+ * order, each once. Mentioning them by name is what pulls every player into
+ * the session thread — a role mention doesn't reliably add role members to a
+ * thread, and someone without the role was never pinged at all.
+ *
+ * @param {object} session
+ * @param {Record<string, string>} links discordUserId → playerName
+ * @returns {string[]}
+ */
+function playerMentionIds(session, links) {
+  const userFor = {};
+  for (const [uid, name] of Object.entries(links || {})) {
+    if (!(name in userFor)) userFor[name] = uid;
+  }
+  const ids = [];
+  for (const p of session.players || []) {
+    const uid = userFor[p.name];
+    if (uid && !ids.includes(uid)) ids.push(uid);
+  }
+  return ids;
+}
+
 const RESULTS_HEADING = '🎲 **Session results —';
 const DISCORD_LIMIT = 2000;
 
@@ -273,4 +302,4 @@ function isResultsPost(content) {
   return (content || '').includes(RESULTS_HEADING);
 }
 
-export { computePerPlayerResults, formatMoney, formatCash, formatResultsMessage, rebuildResultsMessage, isResultsPost };
+export { computePerPlayerResults, formatMoney, formatCash, formatResultsMessage, rebuildResultsMessage, isResultsPost, playerMentionIds };

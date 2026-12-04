@@ -33,7 +33,7 @@ import { classifyAttachment, attachmentTrigger, visionEnabled } from './triage.j
 import { createKeyedSerializer } from './serialize.js';
 import { accountsMapFromResponse } from './bank.js';
 import { calculateSettlements, identifyBankPlayer } from './settlement.js';
-import { computePerPlayerResults, formatResultsMessage, rebuildResultsMessage, isResultsPost } from './results-message.js';
+import { computePerPlayerResults, formatResultsMessage, rebuildResultsMessage, isResultsPost, playerMentionIds } from './results-message.js';
 import {
   formatSessionRakePost, formatSpendPost, formatGivePost, formatAdjustPost,
   formatCorrectionPost, formatBalance, rakeMirror,
@@ -906,19 +906,28 @@ async function postResultsMessage(thread, session) {
   // message at 2000 characters and a big session already runs close, so the
   // hint gives way rather than costing someone their results.
   const hint = ['', '', '_New here? Run `/help`._'].join('\n');
-  const text = body.length + hint.length <= 2000 ? body + hint : body;
 
-  // Mention the poker role (if configured) so everyone gets pulled into the
-  // thread. allowedMentions must explicitly list the role id or Discord
-  // suppresses the ping. When unset, send a plain message with no mentions.
-  if (settings().pokerRoleId) {
-    await thread.send({
-      content: `<@&${settings().pokerRoleId}>\n${text}`,
-      allowedMentions: { roles: [settings().pokerRoleId], users: streaks.mentionUserIds },
-    });
-  } else {
-    await thread.send({ content: text, allowedMentions: { parse: [], users: streaks.mentionUserIds } });
-  }
+  // Mention every linked player in the session, plus the poker role if one is
+  // configured, so the whole table gets pulled into the thread. Discord only
+  // pings ids listed in allowedMentions, so list them explicitly.
+  const playerIds = playerMentionIds(session, await getDiscordLinks());
+  const roleId = settings().pokerRoleId;
+  const heads = [roleId ? `<@&${roleId}>` : '', ...playerIds.map((id) => `<@${id}>`)].filter(Boolean).join(' ');
+  const head = heads ? `${heads}\n` : '';
+  // Discord hard-caps a message at 2000 characters; the hint gives way first,
+  // then the player mentions, never the results.
+  let content = head + body + hint;
+  if (content.length > 2000) content = head + body;
+  if (content.length > 2000) content = (roleId ? `<@&${roleId}>\n` : '') + body;
+
+  await thread.send({
+    content,
+    allowedMentions: {
+      parse: [],
+      roles: roleId ? [roleId] : [],
+      users: [...new Set([...playerIds, ...streaks.mentionUserIds])],
+    },
+  });
 
   await applyStreakRoles(thread, streaks.transitions, streaks.sessions, session.id);
 }
