@@ -14,7 +14,7 @@ interface PlayerStats {
   sessionsPlayed: number;
   biggestWin: number;
   biggestLoss: number;
-  sessionHistory: { date: string; profitLoss: number }[];
+  sessionHistory: { sessionId: string; date: string; profitLoss: number }[];
 }
 
 export function Stats() {
@@ -41,6 +41,7 @@ export function Stats() {
           existing.biggestWin = Math.max(existing.biggestWin, pnl);
           existing.biggestLoss = Math.min(existing.biggestLoss, pnl);
           existing.sessionHistory.push({
+            sessionId: session.id,
             date: session.date,
             profitLoss: pnl,
           });
@@ -53,7 +54,7 @@ export function Stats() {
             sessionsPlayed: 1,
             biggestWin: Math.max(0, pnl),
             biggestLoss: Math.min(0, pnl),
-            sessionHistory: [{ date: session.date, profitLoss: pnl }],
+            sessionHistory: [{ sessionId: session.id, date: session.date, profitLoss: pnl }],
           });
         }
       });
@@ -485,6 +486,7 @@ function PlayerDetailModal({
   player: PlayerStats;
   onClose: () => void;
 }) {
+  const navigate = useNavigate();
   const [tab, setTab] = useState<'overview' | 'advanced'>('overview');
   const [styleStats, setStyleStats] = useState<PlayerStyleStats | null | 'missing'>(null);
 
@@ -547,6 +549,27 @@ function PlayerDetailModal({
               <div className="mb-4">
                 <h3 className="text-lg font-semibold text-text-primary mb-3">Lifetime P&L</h3>
                 <LifetimePnLChart sessionHistory={player.sessionHistory} />
+              </div>
+
+              {/* Past sessions, newest first; each opens that session */}
+              <div className="mb-4">
+                <h3 className="text-lg font-semibold text-text-primary mb-3">Sessions</h3>
+                <div className="space-y-2">
+                  {[...player.sessionHistory]
+                    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+                    .map((s) => (
+                      <button
+                        key={s.sessionId}
+                        onClick={() => navigate(`/session/${s.sessionId}`)}
+                        className="card w-full flex items-center justify-between text-left hover:bg-bg-tertiary transition-colors"
+                      >
+                        <span className="text-text-primary">{formatDate(s.date)}</span>
+                        <span className={`font-semibold tabular-nums ${s.profitLoss >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                          {s.profitLoss >= 0 ? '+' : ''}{formatCurrency(s.profitLoss)}
+                        </span>
+                      </button>
+                    ))}
+                </div>
               </div>
             </>
           )}
