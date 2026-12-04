@@ -26,47 +26,47 @@ const messageFor = (s) => formatResultsMessage(s, computePerPlayerResults(s), ac
 
 test('formatResultsMessage: with no stored banker the biggest winner banks', () => {
   const msg = messageFor(session());
-  assert.match(msg, /🏦 \*\*Bank player: Daniel H\*\*/);
-  assert.match(msg, /pay Daniel H/);
+  assert.match(msg, /🏦 Bank: \*\*Daniel H\*\* · D Huang `12-3456-7890123-00`/);
+  assert.match(msg, /• Daniel H \*\*\+\$1215\*\* · 🏦 bank/);
 });
 
 test('formatResultsMessage: a stored banker overrides the biggest winner', () => {
   // The whole point of the override: Discord must name the person the tracker
   // says is holding the money, not whoever won the most.
   const msg = messageFor(session({ bankPlayerId: 'p-stephen' }));
-  assert.match(msg, /🏦 \*\*Bank player: Stephen\*\*/);
-  assert.match(msg, /pay Stephen/);
-  assert.doesNotMatch(msg, /Bank player: Daniel H/);
+  assert.match(msg, /🏦 Bank: \*\*Stephen\*\*/);
+  assert.match(msg, /• Stephen \*\*\+\$200\*\* · 🏦 bank/);
+  assert.doesNotMatch(msg, /Bank: \*\*Daniel H/);
 });
 
 test('formatResultsMessage: the banker is not also told to pay themselves', () => {
   const msg = messageFor(session({ bankPlayerId: 'p-stephen' }));
   // Stephen won, so he is in the winners list — as the bank, without an
   // account to transfer to.
-  assert.match(msg, /• Stephen: \*\*\+\$200\.00\*\*\s+🏦/);
+  assert.match(msg, /• Stephen \*\*\+\$200\*\* · 🏦 bank\n/);
   // And Daniel H, no longer the bank, needs his account shown so he gets paid.
-  assert.match(msg, /• Daniel H: \*\*\+\$1215\.00\*\* → D Huang/);
+  assert.match(msg, /• Daniel H \*\*\+\$1215\*\* → `12-3456-7890123-00`/);
 });
 
 test('formatResultsMessage: a banker who lost is still named as the bank', () => {
   const msg = messageFor(session({ bankPlayerId: 'p-leo' }));
-  assert.match(msg, /🏦 \*\*Bank player: Leo\*\*/);
-  assert.match(msg, /L Chen/);
+  assert.match(msg, /🏦 Bank: \*\*Leo\*\* · L Chen/);
+  assert.match(msg, /• Leo \*\*−\$17\*\* · 🏦 bank/);
 });
 
 test('formatResultsMessage: a stored banker who has left the session falls back', () => {
   const msg = messageFor(session({ bankPlayerId: 'gone' }));
-  assert.match(msg, /🏦 \*\*Bank player: Daniel H\*\*/);
+  assert.match(msg, /🏦 Bank: \*\*Daniel H\*\*/);
 });
 
 test('formatResultsMessage: rake is shown as owed to whoever holds it', () => {
   const msg = messageFor(session({ rakeAmount: 133, rakeHolder: 'Stephen' }));
-  assert.match(msg, /🧾 \*\*Rake\*\*: \$133\.00 → Stephen/);
+  assert.match(msg, /🧾 Rake \$133: Daniel H pays Stephen/);
 });
 
 test('formatResultsMessage: rake held by the banker moves no money', () => {
   const msg = messageFor(session({ rakeAmount: 133, rakeHolder: null }));
-  assert.match(msg, /🧾 \*\*Rake\*\*: \$133\.00 — kept by Daniel H/);
+  assert.match(msg, /🧾 Rake \$133, kept by Daniel H/);
 });
 
 test('formatResultsMessage: a night with no rake says nothing about it', () => {
@@ -75,12 +75,13 @@ test('formatResultsMessage: a night with no rake says nothing about it', () => {
 
 const STREAK_TAIL = '\n📈 **Streak watch**\n🔥 Jordan has won 3 in a row\n\n\n_New here? Run `/help`._';
 
-test('rebuildResultsMessage: the streak lines posted at the time are kept', () => {
+test('rebuildResultsMessage: the streak lines posted at the time are kept, the old /help hint is not', () => {
   // Streaks were true when the session was posted. Recomputing them weeks later
-  // would rewrite history, so the tail is carried over untouched.
+  // would rewrite history, so they are carried over untouched. The hint is gone
+  // from the short format, so an edit drops it too.
   const original = `🎲 **Session results — 2026-09-16**\nold body${STREAK_TAIL}`;
   const rebuilt = rebuildResultsMessage(original, '🎲 **Session results — 2026-09-16**\nnew body');
-  assert.equal(rebuilt, `🎲 **Session results — 2026-09-16**\nnew body${STREAK_TAIL}`);
+  assert.equal(rebuilt, '🎲 **Session results — 2026-09-16**\nnew body\n📈 **Streak watch**\n🔥 Jordan has won 3 in a row');
 });
 
 test('rebuildResultsMessage: the role mention stays at the top', () => {
@@ -91,12 +92,10 @@ test('rebuildResultsMessage: the role mention stays at the top', () => {
   assert.match(rebuilt, /Streak watch/);
 });
 
-test('rebuildResultsMessage: a message with no streaks keeps its help hint', () => {
+test('rebuildResultsMessage: a message with no streaks loses its old help hint', () => {
   const original = '🎲 **Session results — 2026-09-16**\nold body\n\n\n_New here? Run `/help`._';
   const rebuilt = rebuildResultsMessage(original, '🎲 **Session results — 2026-09-16**\nnew body');
-  assert.match(rebuilt, /new body/);
-  assert.match(rebuilt, /_New here\? Run `\/help`\._/);
-  assert.doesNotMatch(rebuilt, /old body/);
+  assert.equal(rebuilt, '🎲 **Session results — 2026-09-16**\nnew body');
 });
 
 test('rebuildResultsMessage: a bare message is simply replaced', () => {
@@ -116,14 +115,14 @@ const withBankBuyIns = (over = {}) => session({
 
 test('formatResultsMessage: bank buy-ins go from the collector to the banker', () => {
   const msg = messageFor(withBankBuyIns());
-  assert.match(msg, /💳 \*\*Bank buy-ins\*\*: \$300\.00 — Stephen → Daniel H/);
+  assert.match(msg, /💳 Bank buy-ins \$300: Stephen pays Daniel H/);
   // Leo lost all $800 he bought in for.
-  assert.match(msg, /• Leo: −\$800\.00/);
+  assert.match(msg, /• Leo \*\*−\$800\*\* · pays Daniel H/);
 });
 
 test('formatResultsMessage: a collector who banks keeps the bank buy-ins', () => {
   const msg = messageFor(withBankBuyIns({ bankPlayerId: 'p-daniel', creditCollector: 'Daniel H' }));
-  assert.match(msg, /\$300\.00 — kept by Daniel H/);
+  assert.match(msg, /💳 Bank buy-ins \$300, kept by Daniel H/);
 });
 
 test('formatResultsMessage: no bank buy-ins, no line', () => {
@@ -156,24 +155,26 @@ const withCash = (cash = {}) => session({
 
 test('formatResultsMessage: says nothing about cash until someone records it', () => {
   const msg = messageFor(withCash());
-  assert.doesNotMatch(msg, /took \$|gets \$/);
-  assert.match(msg, /• Min: −\$550\.00  _\(paid in cash on the table\)_/);
+  // Until then the cash is only suggested, so it reads as still to happen.
+  assert.doesNotMatch(msg, /took \$/);
+  assert.match(msg, /Cash paid out not recorded yet/);
+  assert.match(msg, /• Min \*\*−\$550\*\* · takes \$450 cash\n/);
 });
 
 test('formatResultsMessage: recorded cash shows how each player is paid', () => {
   const msg = messageFor(withCash({ simon: 500, min: 450 }));
-  assert.match(msg, /• Simon: .*_\(took \$500\.00 cash, transfers \$5\.00 back\)_/);
-  assert.match(msg, /• Min: −\$550\.00  _\(took \$450\.00 cash\)_/);
+  assert.match(msg, /• Simon \*\*\+\$495\*\* · took \$500 cash, pays Leo \$5 \(cash change\)/);
+  assert.match(msg, /• Min \*\*−\$550\*\* · took \$450 cash\n/);
 });
 
 test('formatResultsMessage: cash already taken and a transfer still to come read differently', () => {
   const msg = messageFor(withCash({ simon: 300, min: 450 }));
-  assert.match(msg, /• Simon: .*_\(took \$300\.00 cash, gets \$195\.00 by transfer\)_/);
+  assert.match(msg, /• Simon \*\*\+\$495\*\* · took \$300 cash, gets \$195 _\(no account on file\)_/);
 });
 
 test('formatResultsMessage: a player recorded with no cash is paid by transfer', () => {
   const msg = messageFor(withCash({ simon: 0, min: 450 }));
-  assert.match(msg, /• Simon: .*_\(gets \$495\.00 by transfer\)_/);
+  assert.match(msg, /• Simon \*\*\+\$495\*\* · gets \$495 _\(no account on file\)_/);
 });
 
 test('rebuildResultsMessage: keeps the role mention and heater banner above the heading', () => {
@@ -182,10 +183,9 @@ test('rebuildResultsMessage: keeps the role mention and heater banner above the 
   assert.equal(rebuilt, `${above}🎲 **Session results — 2026-11-05**\nnew`);
 });
 
-test('rebuildResultsMessage: the /help hint gives way rather than exceed the Discord limit', () => {
-  const hint = '\n\n\n_New here? Run `/help`._';
-  const rebuilt = rebuildResultsMessage(`🎲 **Session results — d**${hint}`, 'x'.repeat(1990));
-  assert.equal(rebuilt, 'x'.repeat(1990));
+test('rebuildResultsMessage: never exceeds the Discord limit', () => {
+  const rebuilt = rebuildResultsMessage('🎲 **Session results — d**\n📈 **Streak watch**\nx', 'y'.repeat(2100));
+  assert.equal(rebuilt.length, 2000);
 });
 
 // 13/11: Daniel H banks and Nick collects the bank buy-ins.
@@ -208,34 +208,45 @@ const friday = () => session({
   ],
 });
 
-test('settle-up: lists who pays the banker, netting the collector', () => {
-  const msg = messageFor(friday());
-  const pay = msg.slice(msg.indexOf('💸 **Pay Daniel H**'), msg.indexOf('🏦 **Daniel H pays**'));
-  assert.equal(pay.trim(), [
-    '💸 **Pay Daniel H**',
-    '• Nick $684 ($1200 bank buy-ins − $500 sent back − their $16 win)',
-    '• Leo $500',
-    '• Adam $74 (cash change)',
-    '• Jordan $16 (cash change)',
-    '• Alvin $5 (cash change)',
-  ].join('\n'));
-});
+// What each line says moves between the banker and everyone else. Cash is
+// the banker's own table money going out; "pays" comes in; "gets" goes out.
+function bankerBalance(msg, bankName) {
+  let net = 0;
+  for (const line of msg.split('\n').filter((l) => l.startsWith('• '))) {
+    const pays = line.match(new RegExp(`pays ${bankName} \\$(\\d+(?:\\.\\d+)?)`));
+    const gets = line.match(/gets \$(\d+(?:\.\d+)?)/);
+    if (pays) net += Number(pays[1]);
+    if (gets) net -= Number(gets[1]);
+  }
+  return net;
+}
 
-test('settle-up: lists who the banker pays, and who is done', () => {
+test('settle-up: one line per player says what they do, winners and losers apart', () => {
   const msg = messageFor(friday());
-  assert.match(msg, /🏦 \*\*Daniel H pays\*\*\n• Stephen \$208\n• Simon \$145\n/);
-  assert.match(msg, /🔁 Nick → Alvin \$400 \(their bank buy-in back\)\n🔁 Nick → Simon \$100 \(their bank buy-in back\)/);
-  assert.match(msg, /✅ \*\*Done\*\*: Daniel Y, Min/);
+  const winners = msg.slice(msg.indexOf('🏆 **Winners**'), msg.indexOf('💸 **Losers**')).trim();
+  assert.equal(winners, [
+    '🏆 **Winners**',
+    '• Daniel H **+$926** · 🏦 bank',
+    '• Alvin **+$695** · took $700 cash, $400 back from Nick, pays Daniel H $5 (cash change)',
+    '• Adam **+$426** · took $500 cash, pays Daniel H $74 (cash change)',
+    '• Simon **+$315** · took $170 cash, gets $145 _(no account on file)_, $100 back from Nick',
+    '• Stephen **+$208** · gets $208 → `98-7654-3210987-00`',
+    '• Nick **+$16** · pays Daniel H $684 ($1200 bank buy-ins − $500 sent back − their $16 win), sends Alvin $400 back, sends Simon $100 back',
+  ].join('\n'));
+  const losers = msg.slice(msg.indexOf('💸 **Losers**')).trim();
+  assert.equal(losers, [
+    '💸 **Losers**',
+    '• Min **−$320** · took $780 cash',
+    '• Jordan **−$566** · took $450 cash, pays Daniel H $16 (cash change)',
+    '• Daniel Y **−$800** · ✅ settled',
+    '• Leo **−$900** · pays Daniel H $500',
+  ].join('\n'));
 });
 
 test('settle-up: the money adds up for the banker', () => {
   // In: 684 + 500 + 74 + 16 + 5. Out: 208 + 145. What is left is Daniel H's
   // $926 win, since every dollar of the $2,600 cash on the table went out.
-  const msg = messageFor(friday());
-  const sum = (section) => [...section.matchAll(/\$(\d+(?:\.\d+)?)/g)].reduce((t, m) => t + Number(m[1]), 0);
-  const pay = msg.slice(msg.indexOf('💸 **Pay Daniel H**'), msg.indexOf('🏦 **Daniel H pays**')).replace(/\(.*\)/g, '');
-  const out = msg.slice(msg.indexOf('🏦 **Daniel H pays**'), msg.indexOf('🔁'));
-  assert.equal(sum(pay) - sum(out), 926);
+  assert.equal(bankerBalance(messageFor(friday()), 'Daniel H'), 926);
 });
 
 test('settle-up: the bank buy-ins line gives way to it', () => {
@@ -248,16 +259,19 @@ test('settle-up: warns while the cash is only a suggestion', () => {
   assert.match(messageFor(s), /Cash paid out not recorded yet/);
 });
 
-test('settle-up: older sessions keep the message they had', () => {
-  assert.doesNotMatch(messageFor(session()), /Pay |✅/);
+test('settle-up: older sessions keep their proportional wording', () => {
+  const msg = messageFor(session());
+  assert.doesNotMatch(msg, /✅|gets \$/);
+  assert.match(msg, /• Stephen \*\*\+\$200\*\* → `98-7654-3210987-00`/);
 });
 
 test('settle-up: a session settled the old way routes everything via the banker', () => {
   const msg = messageFor({ ...friday(), collectorRefunds: 0 });
-  assert.match(msg, /• Nick \$1184 \(\$1200 bank buy-ins − their \$16 win\)/);
-  assert.match(msg, /• Alvin \$395\n/);
-  assert.doesNotMatch(msg, /🔁/);
+  assert.match(msg, /• Nick \*\*\+\$16\*\* · pays Daniel H \$1184 \(\$1200 bank buy-ins − their \$16 win\)\n/);
+  assert.match(msg, /• Alvin \*\*\+\$695\*\* · took \$700 cash, gets \$395/);
+  assert.doesNotMatch(msg, /back from|sends/);
 });
+
 // 4/12: Stephen collects the bank buy-ins and lost $500 on credit himself.
 // "$1300 (bank buy-ins)" read as if the buy-ins alone were $1300.
 const dec4 = () => session({
@@ -279,20 +293,50 @@ const dec4 = () => session({
   ],
 });
 
-test('settle-up: the collector line spells out buy-ins, refunds and their own loss', () => {
-  const msg = messageFor(dec4());
-  assert.match(msg, /• Stephen \$1300 \(\$1300 bank buy-ins − \$500 sent back \+ \$500 own loss\)/);
-  assert.match(msg, /🔁 Stephen → Daniel H \$500 \(their bank buy-in back\)/);
-  assert.match(msg, /✅ \*\*Done\*\*: George/);
+test('4/12: the whole post, short, with winners and losers apart', () => {
+  const accts = {
+    Min: { displayName: 'Min RYOU', account: '12-3233-0581196-50' },
+    Nick: { displayName: 'Nicholas SUR', account: '12-3638-0108188-00' },
+    'Daniel Y': { displayName: 'Daniel YANG', account: '12-3089-0003825-50' },
+    Leo: { displayName: 'LEO GAO', account: '12-3233-0452247-50' },
+  };
+  const msg = formatResultsMessage(dec4(), computePerPlayerResults(dec4()), accts);
+  assert.equal(msg, [
+    '🎲 **Session results — Fri 4 Dec 2026** · in person',
+    '🏦 Bank: **Min** · Min RYOU `12-3233-0581196-50`',
+    '',
+    '🏆 **Winners**',
+    '• Min **+$935** · 🏦 bank',
+    '• Nick **+$834** · gets $834 → `12-3638-0108188-00`',
+    '• Daniel Y **+$198** · gets $198 → `12-3089-0003825-50`',
+    '• Daniel H **+$162** · gets $162 _(no account on file)_, $500 back from Stephen',
+    '• Leo **+$95** · gets $95 → `12-3233-0452247-50`',
+    '',
+    '💸 **Losers**',
+    '• Jordan **−$424** · took $650 cash, pays Min $74 (cash change)',
+    '• Alvin **−$500** · pays Min $500',
+    '• Stephen **−$500** · pays Min $1300 ($1300 bank buy-ins − $500 sent back + $500 own loss), sends Daniel H $500 back',
+    '• George **−$800** · ✅ settled',
+    '',
+  ].join('\n'));
+  assert.ok(msg.length < 700);
 });
 
-test('settle-up: on 4/12 the money adds up for Min', () => {
+test('4/12: the money adds up for Min', () => {
   // In: 1300 + 500 + 74, plus $350 cash left on the table. Out: 834 + 198 + 162 + 95.
-  const msg = messageFor(dec4());
-  const sum = (section) => [...section.matchAll(/\$(\d+(?:\.\d+)?)/g)].reduce((t, m) => t + Number(m[1]), 0);
-  const pay = msg.slice(msg.indexOf('💸 **Pay Min**'), msg.indexOf('🏦 **Min pays**')).replace(/\(.*\)/g, '');
-  const out = msg.slice(msg.indexOf('🏦 **Min pays**'), msg.indexOf('🔁'));
-  assert.equal(sum(pay) + 350 - sum(out), 935);
+  assert.equal(bankerBalance(messageFor(dec4()), 'Min') + 350, 935);
+});
+
+test('a player who broke even with nothing to do is listed by name only', () => {
+  const s = dec4();
+  s.players.push({ id: 'p-even', name: 'Evan', cashPaid: 0, buyIns: [{ amount: 200, method: 'credit' }], cashOut: { amount: 200 } });
+  assert.match(messageFor(s), /⚖️ \*\*Even\*\*: Evan\n/);
+});
+
+test('a player who broke even but is owed a bank buy-in back gets a line', () => {
+  const s = dec4();
+  s.players.push({ id: 'p-even', name: 'Evan', cashPaid: 0, buyIns: [{ amount: 200, method: 'credit' }, { amount: 300, method: 'bank' }], cashOut: { amount: 500 } });
+  assert.match(messageFor(s), /⚖️ \*\*Even\*\*\n• Evan \*\*\+\$0\*\* · \$300 back from Stephen\n/);
 });
 
 test('playerMentionIds: linked players in seat order, once each, unlinked skipped', () => {

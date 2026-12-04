@@ -901,12 +901,6 @@ async function postResultsMessage(thread, session) {
   const streaks = await buildStreakSection(session);
   const banner = streaks.banner ? `${streaks.banner}\n\n` : '';
   const body = banner + formatResultsMessage(session, results, bankAccounts) + streaks.text;
-  // A help command nobody thinks to run is worth nothing, so point at it from
-  // the one message everyone reads. Only when it fits: Discord hard-caps a
-  // message at 2000 characters and a big session already runs close, so the
-  // hint gives way rather than costing someone their results.
-  const hint = ['', '', '_New here? Run `/help`._'].join('\n');
-
   // Mention every linked player in the session, plus the poker role if one is
   // configured, so the whole table gets pulled into the thread. Discord only
   // pings ids listed in allowedMentions, so list them explicitly.
@@ -914,10 +908,9 @@ async function postResultsMessage(thread, session) {
   const roleId = settings().pokerRoleId;
   const heads = [roleId ? `<@&${roleId}>` : '', ...playerIds.map((id) => `<@${id}>`)].filter(Boolean).join(' ');
   const head = heads ? `${heads}\n` : '';
-  // Discord hard-caps a message at 2000 characters; the hint gives way first,
-  // then the player mentions, never the results.
-  let content = head + body + hint;
-  if (content.length > 2000) content = head + body;
+  // Discord hard-caps a message at 2000 characters; the player mentions give
+  // way before the results do. The /help hint was dropped to keep it short.
+  let content = head + body;
   if (content.length > 2000) content = (roleId ? `<@&${roleId}>\n` : '') + body;
 
   await thread.send({
