@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { money, signed, shortDate, type PlayerWrap, type TribeStats } from './compute';
 import { ordinal, type CardId, type CardSpec } from './cards';
 import { useMotion } from './motion';
@@ -58,15 +58,63 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 /* Card frame                                                          */
 /* ------------------------------------------------------------------ */
 
+/* Shrinks a card's content to fit when it would spill past the bottom. Sizes
+ * are in container units, so content keeps its proportions, but how tall it
+ * gets depends on the player's data and on the card's shape (a short 5:7 card
+ * on desktop holds less than a tall phone card). The body is laid out wider
+ * (so text wraps less) and scaled back down, ending exactly the card's size. */
+function useFitHeight() {
+  const body = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = body.current;
+    const face = el?.parentElement;
+    if (!el || !face) return;
+    const reset = () => {
+      Object.assign(el.style, { flex: '', width: '', height: '', transform: '', transformOrigin: '' });
+    };
+    const fit = () => {
+      // No transitions while measuring: with animations off, every property
+      // gets a 1ms transition, which would hide these temporary changes.
+      el.style.transition = 'none';
+      reset();
+      const avail = el.clientHeight, w = el.clientWidth;
+      if (!avail || !w) return;
+      // Natural height at a given scale; offsetHeight ignores the entrance
+      // transforms on the content.
+      el.style.flex = 'none';
+      const natural = (s: number) => { el.style.width = `${w / s}px`; return el.offsetHeight; };
+      let s = 1;
+      for (let i = 0; i < 4; i++) {
+        const n = natural(s);
+        if (n * s <= avail) break;
+        s = avail / n;
+      }
+      s = Math.min(s, avail / natural(s));
+      if (s >= 0.999) { reset(); return; }
+      Object.assign(el.style, {
+        width: `${w / s}px`, height: `${avail / s}px`,
+        transform: `scale(${s})`, transformOrigin: '0 0',
+      });
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(face);
+    document.fonts?.ready.then(fit).catch(() => {});
+    return () => ro.disconnect();
+  }, []);
+  return body;
+}
+
 export function CardFace({ spec, children, className = '' }: { spec: CardSpec; children: ReactNode; className?: string }) {
   const red = isRed(spec.suit) && (spec.id === 'hole1' || spec.id === 'hole2');
+  const body = useFitHeight();
   return (
     <div className={`tw-side tw-face ${spec.id === 'hole1' ? 'is-ivory' : ''} ${className}`} style={{ '--face': spec.face } as CSSProperties}>
       <div className="tw-grainy" />
       {spec.id === 'hole1' && <div className={`tw-ivory-pip ${red ? 'tw-loss' : ''}`}>{spec.suit}</div>}
       <div className={`tw-index is-tl ${red ? 'tw-loss' : ''}`}>{spec.rank}<span>{spec.suit}</span></div>
       <div className={`tw-index is-br ${red ? 'tw-loss' : ''}`}>{spec.rank}<span>{spec.suit}</span></div>
-      <div className="tw-body">{children}</div>
+      <div className="tw-body" ref={body}>{children}</div>
     </div>
   );
 }
