@@ -190,6 +190,16 @@ db.serialize(() => {
     // Ignore error if column already exists
   });
 
+  // Migration: muted reminders. remindersMutedAt stops the daily payment
+  // reminder for one session (a debt on hold for personal reasons) until it
+  // is cleared with /unmute. remindersMutedBy records who did it.
+  db.run(`ALTER TABLE sessions ADD COLUMN remindersMutedAt TEXT`, (err) => {
+    // Ignore error if column already exists
+  });
+  db.run(`ALTER TABLE sessions ADD COLUMN remindersMutedBy TEXT`, (err) => {
+    // Ignore error if column already exists
+  });
+
   // Migration: rebuy context. rebuyType is 'top-up' (added chips while still
   // stacked) or 'stacked' (lost the full stack and re-bought); stackedHand is
   // the optional hand they got stacked with (e.g. "AA", "KK vs 76s").
