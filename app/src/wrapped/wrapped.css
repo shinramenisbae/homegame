@@ -222,7 +222,9 @@
   background: var(--face);
   color: var(--tw-ink);
   display: flex; flex-direction: column;
-  padding: 9cqw 8cqw 8cqw;
+  /* % (of the card's width), not cqw: a container's own cq units resolve
+     against the viewport, which balloons this padding on wide screens. */
+  padding: 9% 8% 8%;
 }
 .tw-face > .tw-grainy { /* grain on the card stock */
   position: absolute; inset: 0; pointer-events: none; opacity: 0.18; mix-blend-mode: multiply;
