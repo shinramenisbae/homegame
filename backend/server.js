@@ -1441,6 +1441,42 @@ app.delete('/api/sessions/:id/settle', (req, res) => {
   );
 });
 
+// --- Muted reminders ---
+//
+// A debt can be on hold for personal reasons. Muting a session stops the bot's
+// daily payment reminder for it without marking anyone paid.
+
+// POST /api/sessions/:id/mute  body: { mutedBy? }  → stop the daily reminder
+app.post('/api/sessions/:id/mute', (req, res) => {
+  const sessionId = req.params.id;
+  const mutedBy = ((req.body || {}).mutedBy || '').trim() || null;
+  const now = new Date().toISOString();
+  db.run(
+    'UPDATE sessions SET remindersMutedAt = ?, remindersMutedBy = ?, updatedAt = ? WHERE id = ?',
+    [now, mutedBy, now, sessionId],
+    function (err) {
+      if (err) return res.status(500).json({ error: err.message });
+      if (this.changes === 0) return res.status(404).json({ error: 'Session not found' });
+      res.json({ ok: true, sessionId, remindersMutedAt: now, remindersMutedBy: mutedBy });
+    }
+  );
+});
+
+// DELETE /api/sessions/:id/mute  → turn the daily reminder back on
+app.delete('/api/sessions/:id/mute', (req, res) => {
+  const sessionId = req.params.id;
+  const now = new Date().toISOString();
+  db.run(
+    'UPDATE sessions SET remindersMutedAt = NULL, remindersMutedBy = NULL, updatedAt = ? WHERE id = ?',
+    [now, sessionId],
+    function (err) {
+      if (err) return res.status(500).json({ error: err.message });
+      if (this.changes === 0) return res.status(404).json({ error: 'Session not found' });
+      res.json({ ok: true, sessionId, remindersMutedAt: null });
+    }
+  );
+});
+
 // DELETE /api/sessions/:id/payments/:playerName  → mark unpaid again
 app.delete('/api/sessions/:id/payments/:playerName', (req, res) => {
   const sessionId = req.params.id;

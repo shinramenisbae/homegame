@@ -47,6 +47,7 @@ import { buildRegistry, trackerFor } from './registry.js';
 import { respond, unarchiveIfArchived, sendToThread } from './respond.js';
 import { validateRoleNames, resolveRoleName, assignability, membersNeedingRole } from './roles.js';
 import { canFinish } from './settle.js';
+import { canMute } from './mute.js';
 import { helpText } from './help.js';
 import { aggregateDebts, formatDebtsBoard } from './debts.js';
 
@@ -305,6 +306,12 @@ async function settleSession(sessionId, settledBy) {
 }
 async function unsettleSession(sessionId) {
   return trackerDelete(`/sessions/${sessionId}/settle`);
+}
+async function muteReminders(sessionId, mutedBy) {
+  return trackerPost(`/sessions/${sessionId}/mute`, { mutedBy });
+}
+async function unmuteReminders(sessionId) {
+  return trackerDelete(`/sessions/${sessionId}/mute`);
 }
 async function markUnpaid(sessionId, playerName) {
   return trackerDelete(`/sessions/${sessionId}/payments/${encodeURIComponent(playerName)}`);
@@ -1063,6 +1070,17 @@ const RAKE_COMMAND = new SlashCommandBuilder()
 
 // /help — the sequence, not a command list. Discord's picker already lists
 // commands; what it can't say is the order, or this server's own settings.
+// /mute and /unmute — hold a session's daily payment reminder, e.g. while a
+// debt is on hold for personal reasons. Nobody is marked paid.
+const MUTE_COMMAND = new SlashCommandBuilder()
+  .setName('mute')
+  .setDescription('Stop the daily payment reminder for this session until /unmute.')
+  .setDMPermission(false);
+const UNMUTE_COMMAND = new SlashCommandBuilder()
+  .setName('unmute')
+  .setDescription('Turn this session\'s daily payment reminder back on.')
+  .setDMPermission(false);
+
 const HELP_COMMAND = new SlashCommandBuilder()
   .setName('help')
   .setDescription('How to use the poker bot.')
@@ -1110,9 +1128,10 @@ async function registerSlashCommands() {
         PAID_COMMAND.toJSON(), UNPAID_COMMAND.toJSON(), LINK_COMMAND.toJSON(),
         SETUP_COMMAND.toJSON(), SETTINGS_COMMAND.toJSON(), SETUP_ROLES_COMMAND.toJSON(),
         FINISH_COMMAND.toJSON(), HELP_COMMAND.toJSON(), RAKE_COMMAND.toJSON(),
+        MUTE_COMMAND.toJSON(), UNMUTE_COMMAND.toJSON(),
       ],
     });
-    console.log('Registered /paid, /unpaid, /link, /setup, /settings, /setup-roles, /finish, /help and /rake slash commands.');
+    console.log('Registered /paid, /unpaid, /link, /setup, /settings, /setup-roles, /finish, /help, /rake, /mute and /unmute slash commands.');
   } catch (err) {
     console.error('Slash command registration failed:', err.message);
   }
@@ -1632,6 +1651,50 @@ async function handleFinishCommand(interaction) {
   });
 }
 
+// /mute and /unmute share one handler; `mute` says which way.
+async function handleMuteCommand(interaction, mute) {
+  const name = mute ? 'mute' : 'unmute';
+  const ch = interaction.channel;
+  const isThread = ch && [ChannelType.PublicThread, ChannelType.PrivateThread, ChannelType.AnnouncementThread].includes(ch.type);
+  if (!isThread || ch.parentId !== settings().channelId) {
+    return interaction.reply({ content: `⚠️ Use \`/${name}\` inside a session results thread.`, flags: MessageFlags.Ephemeral });
+  }
+
+  await interaction.deferReply();
+
+  const session = await findSessionByThreadId(ch.id);
+  if (!session) {
+    return respond(interaction, { content: "⚠️ Couldn't find a session for this thread." });
+  }
+
+  const links = await getDiscordLinks();
+  const verdict = canMute({
+    session,
+    callerPlayerName: links[interaction.user.id] || null,
+    isAdmin: Boolean(interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)),
+    mute,
+  });
+  if (!verdict.ok) {
+    return respond(interaction, { content: `⚠️ ${verdict.reason}`, allowedMentions: { parse: [] } });
+  }
+
+  const who = links[interaction.user.id] || interaction.user.username;
+  try {
+    if (mute) await muteReminders(session.id, who);
+    else await unmuteReminders(session.id);
+  } catch (err) {
+    return respond(interaction, { content: `⚠️ Couldn't ${name} this session's reminders: ${err.message}` });
+  }
+
+  return respond(interaction, {
+    content: mute
+      ? `🔕 **${session.date}** — daily payment reminders muted by **${who}**. Nobody is marked paid.`
+        + '\n_Turn them back on with `/unmute`._'
+      : `🔔 **${session.date}** — daily payment reminders back on from the next daily run (unmuted by **${who}**).`,
+    allowedMentions: { parse: [] },
+  });
+}
+
 // /help — no tracker calls, so it answers immediately.
 async function handleHelpCommand(interaction) {
   return interaction.reply({
@@ -1828,6 +1891,8 @@ async function runPaymentReminders({ sessionId = null } = {}) {
     // squared away before /paid tracking existed) still carries unmarked rows —
     // and must not be pinged about them forever.
     if (session.settledAt) { skipped.push({ sessionId: session.id, reason: 'settled' }); continue; }
+    // Muted with /mute: the debt is on hold, so no daily ping until /unmute.
+    if (session.remindersMutedAt) { skipped.push({ sessionId: session.id, reason: 'muted' }); continue; }
     const threadId = session.discordThreadId
       || ((session.notes || '').match(/threadId=(\d+)/) || [])[1];
     if (!threadId) { skipped.push({ sessionId: session.id, reason: 'no thread' }); continue; }
@@ -1956,6 +2021,8 @@ client.on('interactionCreate', async (interaction) => {
     finish: handleFinishCommand,
     help: handleHelpCommand,
     rake: handleRakeCommand,
+    mute: (i) => handleMuteCommand(i, true),
+    unmute: (i) => handleMuteCommand(i, false),
   };
   const handler = handlers[interaction.commandName];
   if (!handler) return;
