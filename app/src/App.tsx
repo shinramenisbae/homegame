@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Home } from './pages/Home';
 import { NewSession } from './pages/NewSession';
@@ -10,6 +11,9 @@ import { Debts } from './pages/Debts';
 import { SessionEv } from './pages/SessionEv';
 import { Trainer } from './pages/Trainer';
 import './index.css';
+
+// The 2026 Wrapped is a one-off with its own look: loaded only when opened.
+const Wrapped = lazy(() => import('./wrapped/Wrapped'));
 
 function App() {
   console.log('APP: Rendering');
@@ -30,6 +34,7 @@ function App() {
           <Route path="/debts" element={<Debts />} />
           <Route path="/session/:id/ev" element={<SessionEv />} />
           <Route path="/trainer" element={<Trainer />} />
+          <Route path="/wrapped" element={<Suspense fallback={null}><Wrapped /></Suspense>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </div>

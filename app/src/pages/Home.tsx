@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useSessions } from '../hooks/useStorage';
 import { SessionCard } from '../components/SessionCard';
 import { PokerEasterEgg } from '../components/PokerEasterEgg';
+import { WrappedTeaser } from '../wrapped/Teaser';
 
 export function Home() {
   console.log('HOME: Rendering');
@@ -140,6 +141,8 @@ export function Home() {
           </div>
         ) : (
           <div className="space-y-8">
+            {sessions.some((s) => s.status === 'completed' && s.date.startsWith('2026')) && <WrappedTeaser />}
+
             {/* Active Sessions */}
             {activeSessions.length > 0 && (
               <section>
