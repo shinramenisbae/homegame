@@ -264,7 +264,7 @@ export function SessionDetail() {
     if (!rakeDraft || actionLoading) return !rakeChanged;
     const amount = Number(rakeDraft.amount);
     if (rakeDraft.amount.trim() !== '' && (Number.isNaN(amount) || amount < 0)) {
-      setActionError('Rake must be $0 or more.');
+      setActionError('Donations must be $0 or more.');
       return false;
     }
     setActionLoading(true);
@@ -274,7 +274,7 @@ export function SessionDetail() {
       setRakeDraft(null);
       return true;
     } catch {
-      setActionError('Failed to save the rake. Please try again.');
+      setActionError('Failed to save the donations. Please try again.');
       return false;
     } finally {
       setActionLoading(false);
@@ -411,11 +411,11 @@ export function SessionDetail() {
                 {formatCurrency(totals.totalCashOut + totals.rake)}
               </p>
               <p className="text-xs text-text-tertiary mt-1">
-                Cashed Out{totals.rake > 0 ? ` + ${formatCurrency(totals.rake)} rake` : ''}
+                Cashed Out{totals.rake > 0 ? ` + ${formatCurrency(totals.rake)} donations` : ''}
               </p>
             </div>
             {/* While anyone still holds chips the gap is just money in play;
-                once every stack and the rake are in, it is the check. */}
+                once every stack and the donations are in, it is the check. */}
             <div className="text-center" data-testid="live-balance">
               {balance.state === 'playing' && (
                 <>
@@ -588,11 +588,11 @@ export function SessionDetail() {
 
           {/* Rake: counted with the stacks, so it sits with them. Saving only
               records the number — ending the session is what credits whoever
-              holds it and tells the rake channel. */}
+              holds it and tells the donations channel. */}
           {isLive && (
             <div className="card">
               <div className="flex items-center justify-between mb-3">
-                <h2 className="text-lg font-semibold text-text-primary">Rake</h2>
+                <h2 className="text-lg font-semibold text-text-primary">Donations</h2>
                 {!rakeChanged && savedRake > 0 && (
                   <span className="text-sm text-text-secondary">Saved</span>
                 )}
@@ -656,7 +656,7 @@ export function SessionDetail() {
                     disabled={actionLoading}
                     className="flex-1 btn-primary disabled:opacity-50"
                   >
-                    {actionLoading ? 'Saving…' : 'Save rake'}
+                    {actionLoading ? 'Saving…' : 'Save donations'}
                   </button>
                 </div>
               )}
@@ -699,8 +699,8 @@ export function SessionDetail() {
             <div className="flex items-center justify-between bg-bg-tertiary rounded-xl px-4 py-3 mb-4">
               <p className="text-text-primary">
                 {savedRake > 0
-                  ? <>Rake <span className="font-semibold tabular-nums">{formatCurrency(savedRake)}</span>, held by {session.rakeHolder || 'the banker'}</>
-                  : 'No rake entered'}
+                  ? <>Donations <span className="font-semibold tabular-nums">{formatCurrency(savedRake)}</span>, held by {session.rakeHolder || 'the banker'}</>
+                  : 'No donations entered'}
               </p>
               <button onClick={editRakeFromEndSession} className="text-sm font-medium text-accent-primary">
                 Edit

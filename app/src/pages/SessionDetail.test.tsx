@@ -67,7 +67,7 @@ describe('SessionDetail: rake counted with the stacks', () => {
     expect(balanceCell().getByText('$35.00')).toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Amount'), '35');
-    await user.click(screen.getByRole('button', { name: 'Save rake' }));
+    await user.click(screen.getByRole('button', { name: 'Save donations' }));
 
     await waitFor(() => expect(balanceCell().getByText('Balanced')).toBeInTheDocument());
     // An empty "Held by" is sent as nobody, so it follows the banker.
@@ -101,7 +101,7 @@ describe('SessionDetail: rake counted with the stacks', () => {
 
     expect(screen.getByText(/held by Jeremy/)).toBeInTheDocument();
     expect(screen.getByText('✓ The pot balances.')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Rake')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Donations')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'End session' }));
 
@@ -117,7 +117,7 @@ describe('SessionDetail: rake counted with the stacks', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'End Session' })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: 'End Session' }));
 
-    expect(screen.getByText('No rake entered')).toBeInTheDocument();
+    expect(screen.getByText('No donations entered')).toBeInTheDocument();
     expect(screen.getByText(/The pot is short by \$35\.00/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'End session' })).toBeEnabled();
   });

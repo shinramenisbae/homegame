@@ -10,7 +10,7 @@
 // An explicit list, not a pattern. Every spelling rake has been entered under,
 // found by reading the data — and nothing else, so a future player called
 // "Drake" is never mistaken for the pile.
-const RAKE_NAMES = new Set(['rake', 'rale', 'stephen rake?']);
+const RAKE_NAMES = new Set(['rake', 'rale', 'stephen rake?', 'donation', 'donations']);
 
 /** @param {string} name */
 function isRakeRow(name) {

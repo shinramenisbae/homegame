@@ -1,4 +1,4 @@
-// What the bot posts in #rake.
+// What the bot posts in #donations.
 //
 // The channel used to be a hand-kept ledger: someone remembered the night's
 // rake, added it up, and posted a total. Now every movement lands here as it
@@ -36,7 +36,7 @@ const nightName = (session) =>
 function formatSessionRakePost(session, rake, balances) {
   return [
     `🧾 **${nightName(session)}**`,
-    `Rake ${money(rake.amount)} → held by **${rake.holder}**`,
+    `Donations ${money(rake.amount)} → held by **${rake.holder}**`,
     pileFooter(balances),
   ].join('\n');
 }
@@ -72,25 +72,25 @@ function formatAdjustPost(entry, balances) {
 /** A night's rake corrected after the fact. */
 function formatCorrectionPost(session, change, balances) {
   return [
-    `✏️ Rake for **${nightName(session)}** corrected: ${money(change.from)} → ${money(change.to)}`,
+    `✏️ Donations for **${nightName(session)}** corrected: ${money(change.from)} → ${money(change.to)}`,
     pileFooter(balances),
   ].join('\n');
 }
 
-/** The answer to /rake balance. */
+/** The answer to /donations balance. */
 function formatBalance(balances) {
   if (!balances.holders || balances.holders.length === 0) {
-    return '🧾 There is nothing in the rake pile.';
+    return '🧾 There is nothing in the donations pile.';
   }
   const lines = (balances.holders || []).map((h) => `• ${h.name} ${money(h.balance)}`);
-  return [`🧾 **Rake pile: ${money(balances.total)}**`, ...lines].join('\n');
+  return [`🧾 **Donations pile: ${money(balances.total)}**`, ...lines].join('\n');
 }
 
 /**
- * Whether a /rake reply also needs mirroring into the rake channel.
+ * Whether a /donations reply also needs mirroring into the donations channel.
  *
  * The replies are public, so wherever the command was run everyone present
- * sees the result. Run inside the rake channel that reply is already the
+ * sees the result. Run inside the donations channel that reply is already the
  * record, and posting it again would print the same thing twice in a row.
  *
  * @param {{commandChannelId: string, rakeChannelId: string}} args
@@ -100,7 +100,7 @@ function rakeMirror({ commandChannelId, rakeChannelId }) {
   if (!rakeChannelId) {
     return {
       shouldMirror: false,
-      hint: '\n_(no rake channel set — run `/setup rake_channel:#rake` to keep these together)_',
+      hint: '\n_(no donations channel set — run `/setup donations_channel:#donations` to keep these together)_',
     };
   }
   return { shouldMirror: String(commandChannelId) !== String(rakeChannelId), hint: '' };

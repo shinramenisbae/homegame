@@ -59,7 +59,7 @@ const money = (n) => `$${Number(n || 0).toFixed(2)}`;
 function checkEntry(entry, balances) {
   const kind = entry && entry.kind;
   if (!KINDS.has(kind)) {
-    return { ok: false, reason: `Unknown kind of rake entry: ${kind}` };
+    return { ok: false, reason: `Unknown kind of donation entry: ${kind}` };
   }
 
   const amount = Number(entry.amount);
@@ -69,14 +69,14 @@ function checkEntry(entry, balances) {
 
   const needsFrom = kind === 'spend' || kind === 'give';
   const needsTo = kind === 'session' || kind === 'give';
-  if (needsFrom && !entry.fromName) return { ok: false, reason: 'Whose rake is this coming out of?' };
+  if (needsFrom && !entry.fromName) return { ok: false, reason: 'Whose donations does this come out of?' };
   if (needsTo && !entry.toName) return { ok: false, reason: 'Who is holding it?' };
   if (kind === 'adjust' && !entry.fromName && !entry.toName) {
     return { ok: false, reason: 'An adjustment needs a player.' };
   }
 
   if (kind === 'give' && entry.fromName === entry.toName) {
-    return { ok: false, reason: 'You cannot hand rake to yourself.' };
+    return { ok: false, reason: 'You cannot hand donations to yourself.' };
   }
 
   if (needsFrom) {
@@ -85,7 +85,7 @@ function checkEntry(entry, balances) {
     if (amount > balance + 0.005) {
       return {
         ok: false,
-        reason: `${entry.fromName} holds ${money(balance)}, so ${money(amount)} is more rake than there is to ${kind === 'spend' ? 'spend' : 'hand over'}.`,
+        reason: `${entry.fromName} holds ${money(balance)}, so ${money(amount)} is more in donations than there is to ${kind === 'spend' ? 'spend' : 'hand over'}.`,
       };
     }
   }

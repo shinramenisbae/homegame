@@ -14,6 +14,8 @@ test('isRakeRow: the names rake has been entered under, and nothing else', () =>
   assert.equal(isRakeRow('rale'), true);            // 6 Sep 2026, a typo worth $130
   assert.equal(isRakeRow('stephen rake?'), true);   // 5 Jul 2026, an empty row
   assert.equal(isRakeRow('Drake'), false);          // a person, not the pile
+  assert.equal(isRakeRow('Donations'), true);
+  assert.equal(isRakeRow(' donation '), true);
   assert.equal(isRakeRow('Raketa'), false);
   assert.equal(isRakeRow('Stephen'), false);
 });

@@ -74,7 +74,7 @@ test('formatBalance: the pile and everyone holding a piece of it', () => {
 });
 
 test('formatBalance: an empty pile says so rather than showing a bare zero', () => {
-  assert.match(formatBalance({ total: 0, holders: [] }), /nothing in the rake pile/i);
+  assert.match(formatBalance({ total: 0, holders: [] }), /nothing in the donations pile/i);
 });
 
 test('formatCorrectionPost: says what changed and what the pile is now', () => {
@@ -113,5 +113,5 @@ test('rakeMirror: run inside the rake channel, the public reply IS the record', 
 test('rakeMirror: no rake channel set, say how to set one', () => {
   const plan = rakeMirror({ commandChannelId: '111', rakeChannelId: '' });
   assert.equal(plan.shouldMirror, false);
-  assert.match(plan.hint, /\/setup rake_channel/);
+  assert.match(plan.hint, /\/setup donations_channel/);
 });

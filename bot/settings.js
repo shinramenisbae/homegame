@@ -51,7 +51,7 @@ function resolveSettings(dbSettings, env = {}) {
     guildId: pick(db.guildId, ''),
     guildName: pick(db.guildName, ''),
     channelId: pick(db.channelId, env.DISCORD_CHANNEL_ID),
-    // Where the rake pile is posted. Unset is a working state: rake is still
+    // Where the donations pile is posted. Unset is a working state: donations are still
     // recorded, it is simply not announced anywhere.
     rakeChannelId: pick(db.rakeChannelId, env.DISCORD_RAKE_CHANNEL_ID),
     pokerRoleId: pick(db.pokerRoleId, env.DISCORD_POKER_ROLE_ID),

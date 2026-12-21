@@ -202,9 +202,9 @@ export function useSessions(sessionId?: string) {
       setSessions((prev) => prev.map((session) => (session.id === id ? updated : session)));
       return updated;
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to save the rake';
+      const message = err instanceof Error ? err.message : 'Failed to save the donations';
       setError(message);
-      console.error('Error saving rake:', err);
+      console.error('Error saving donations:', err);
       throw err;
     } finally {
       setIsLoading(false);

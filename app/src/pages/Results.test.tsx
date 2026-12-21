@@ -96,7 +96,7 @@ describe('Results', () => {
 
     renderResults();
 
-    const rakeLine = await screen.findByText(/🧾 Rake:/);
+    const rakeLine = await screen.findByText(/🧾 Donations:/);
     expect(rakeLine).toHaveTextContent('$133.00');
     expect(rakeLine).toHaveTextContent('held by Stephen');
   });
@@ -109,10 +109,10 @@ describe('Results', () => {
     });
 
     renderResults();
-    await waitFor(() => expect(screen.getByRole('button', { name: /edit rake/i })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: /edit donations/i })).toBeInTheDocument());
 
-    await userEvent.click(screen.getByRole('button', { name: /edit rake/i }));
-    const amount = await screen.findByLabelText(/rake amount/i);
+    await userEvent.click(screen.getByRole('button', { name: /edit donations/i }));
+    const amount = await screen.findByLabelText(/donation amount/i);
     await userEvent.clear(amount);
     await userEvent.type(amount, '143');
     await userEvent.click(screen.getByRole('button', { name: /^save$/i }));

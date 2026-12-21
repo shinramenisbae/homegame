@@ -447,7 +447,7 @@ app.post('/api/sessions/:id/end', async (req, res) => {
   const { rakeAmount, rakeHolder } = req.body || {};
   try {
     const { merges, rake } = await endSession(db, sessionId, { rakeAmount, rakeHolder });
-    // Tell the rake channel, if there is one. Best-effort: the ledger is the
+    // Tell the donations channel, if there is one. Best-effort: the ledger is the
     // record, and a Discord problem must not cost someone their session ending.
     const discord = rake.amount > 0
       ? await callBot(`/session-rake/${encodeURIComponent(sessionId)}`, {})
@@ -1026,7 +1026,7 @@ app.get('/api/rake', (req, res) => {
 });
 
 // POST /api/rake/entries — spend it, hand it over, or correct it.
-// The bot's /rake commands come through here, so the rules live in one place.
+// The bot's /donations commands come through here, so the rules live in one place.
 app.post('/api/rake/entries', (req, res) => {
   const { kind, amount, fromName, toName, note, createdBy, sessionId } = req.body || {};
   const entry = {
@@ -1079,7 +1079,7 @@ app.put('/api/sessions/:id/rake', (req, res) => {
 
     // Rake is counted with the stacks, before anyone ends the session. Until
     // then it is only a number on the session: ending it is what credits the
-    // holder in the ledger and tells the rake channel, the same as when it was
+    // holder in the ledger and tells the donations channel, the same as when it was
     // typed into the end-of-session form. Nobody is banking yet, either, so an
     // empty holder simply waits for one.
     if (session.status !== 'completed') {
@@ -1131,7 +1131,7 @@ app.put('/api/sessions/:id/rake', (req, res) => {
               : done();
           }
           if (!creditedTo) {
-            return res.status(400).json({ error: 'Nobody is holding this rake — name a holder, or set a banker first.' });
+            return res.status(400).json({ error: 'Nobody is holding these donations — name a holder, or set a banker first.' });
           }
           if (existing) {
             return db.run('UPDATE rake_entries SET amount = ?, toName = ? WHERE id = ?',

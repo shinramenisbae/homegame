@@ -23,7 +23,7 @@ for (const s of sessions) for (const p of (s.players || [])) if (p.name) canonic
 // Also include any non-empty values already in aliases.json as canonical targets
 for (const v of Object.values(aliases)) if (v && v.trim()) canonicalSet.add(v.trim());
 // Exclude junk: single/double-character names and known non-player labels
-const EXCLUDED_CANONICALS = new Set(['n', 'rake']);
+const EXCLUDED_CANONICALS = new Set(['n', 'rake', 'donation', 'donations']);
 const canonical = [...canonicalSet].filter((c) => c.length >= 3 && !EXCLUDED_CANONICALS.has(c.toLowerCase()));
 
 // Collect every unique alias seen across all parsed Discord ledgers
