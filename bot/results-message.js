@@ -210,8 +210,8 @@ function formatResultsMessage(session, results, bankAccounts, { help = true } = 
   if (some(rakeAmount)) {
     const holder = session.rakeHolder || (bankPlayer ? bankPlayer.name : null);
     msg += bankPlayer && holder === bankPlayer.name
-      ? `🧾 Rake ${dollars(rakeAmount)}, kept by ${holder}\n`
-      : `🧾 Rake ${dollars(rakeAmount)}: ${bankName} pays ${holder || 'nobody named'}\n`;
+      ? `🧾 Donations ${dollars(rakeAmount)}, kept by ${holder}\n`
+      : `🧾 Donations ${dollars(rakeAmount)}: ${bankName} pays ${holder || 'nobody named'}\n`;
   }
 
   // Without a settle-up the bank buy-ins get their own line: the collector

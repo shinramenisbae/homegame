@@ -992,8 +992,8 @@ const SETUP_COMMAND = new SlashCommandBuilder()
       .setRequired(false)
   )
   .addChannelOption((o) =>
-    o.setName('rake_channel')
-      .setDescription('Channel for the rake pile — each session s rake and the running total.')
+    o.setName('donations_channel')
+      .setDescription('Channel for the donations pile — each session s donations and the running total.')
       .addChannelTypes(ChannelType.GuildText)
       .setRequired(false)
   )
@@ -1042,28 +1042,28 @@ const FINISH_COMMAND = new SlashCommandBuilder()
       .setDescription('Undo a previous /finish and reopen the books.')
       .setRequired(false));
 
-// /rake — the pile: what each night added, what was spent out of it, and who
+// /donations — the pile: what each night added, what was spent out of it, and who
 // is holding what. The tracker owns the ledger; this is the way into it that
 // doesn't involve opening a browser at 2am.
 const RAKE_COMMAND = new SlashCommandBuilder()
-  .setName('rake')
-  .setDescription('The rake pile: balances, spending, and handing it on.')
+  .setName('donations')
+  .setDescription('The donations pile: balances, spending, and handing it on.')
   .setDMPermission(false)
   .addSubcommand((c) =>
     c.setName('balance').setDescription('What is in the pile and who is holding it.'))
   .addSubcommand((c) =>
     c.setName('spend')
-      .setDescription('Record rake you spent on something for the group.')
+      .setDescription('Record donations you spent on something for the group.')
       .addNumberOption((o) => o.setName('amount').setDescription('How much was spent.').setRequired(true))
       .addStringOption((o) => o.setName('note').setDescription('What it went on, e.g. new chips.').setRequired(false)))
   .addSubcommand((c) =>
     c.setName('give')
-      .setDescription('Hand your rake to someone else.')
+      .setDescription('Hand your donations to someone else.')
       .addStringOption((o) => o.setName('to').setDescription('Who is taking it.').setRequired(true))
       .addNumberOption((o) => o.setName('amount').setDescription('How much.').setRequired(true)))
   .addSubcommand((c) =>
     c.setName('adjust')
-      .setDescription('Correct someone s rake balance (Manage Server only).')
+      .setDescription('Correct someone s donation balance (Manage Server only).')
       .addStringOption((o) => o.setName('player').setDescription('Whose balance.').setRequired(true))
       .addNumberOption((o) => o.setName('amount').setDescription('Positive adds, negative takes away.').setRequired(true))
       .addStringOption((o) => o.setName('note').setDescription('Why.').setRequired(false)));
@@ -1131,7 +1131,7 @@ async function registerSlashCommands() {
         MUTE_COMMAND.toJSON(), UNMUTE_COMMAND.toJSON(),
       ],
     });
-    console.log('Registered /paid, /unpaid, /link, /setup, /settings, /setup-roles, /finish, /help, /rake, /mute and /unmute slash commands.');
+    console.log('Registered /paid, /unpaid, /link, /setup, /settings, /setup-roles, /finish, /help, /donations, /mute and /unmute slash commands.');
   } catch (err) {
     console.error('Slash command registration failed:', err.message);
   }
@@ -1295,7 +1295,7 @@ async function handleUnpaidCommand(interaction) {
 // option is optional, so it doubles as "change one thing later".
 async function handleSetupCommand(interaction) {
   const channel = interaction.options.getChannel('channel');
-  const rakeChannel = interaction.options.getChannel('rake_channel');
+  const rakeChannel = interaction.options.getChannel('donations_channel');
   const pokerRole = interaction.options.getRole('poker_role');
   const hotRole = interaction.options.getRole('hot_role');
   const coldRole = interaction.options.getRole('cold_role');
@@ -1359,7 +1359,7 @@ function describeSettings() {
 
   return [
     line('Watched channel', s.channelId ? `<#${s.channelId}>` : '', 'channelId'),
-    line('Rake channel', s.rakeChannelId ? `<#${s.rakeChannelId}>` : '', 'rakeChannelId'),
+    line('Donations channel', s.rakeChannelId ? `<#${s.rakeChannelId}>` : '', 'rakeChannelId'),
     line('Results ping role', s.pokerRoleId ? `<@&${s.pokerRoleId}>` : '', 'pokerRoleId'),
     line('Running Hot role', s.hotRoleId ? `<@&${s.hotRoleId}>` : '', 'hotRoleId'),
     line('Running Cold role', s.coldRoleId ? `<@&${s.coldRoleId}>` : '', 'coldRoleId'),
@@ -1499,25 +1499,25 @@ async function assignPingRole(guild, role, isAssignable) {
 }
 
 // /finish — record that the bank player has settled up both ways.
-// -------- /rake --------
+// -------- /donations --------
 //
 // Spending and handing over come out of the caller's own balance, so the bot
 // has to know who they are — the same /link mapping /paid uses. Manage Server
 // can act for anyone, and is the only one who can correct a balance outright.
 
-/** Post into the rake channel, when one is configured. Never throws. */
+/** Post into the donations channel, when one is configured. Never throws. */
 async function postToRakeChannel(content) {
   const channelId = settings().rakeChannelId;
-  if (!channelId) return { ok: true, skipped: 'no rake channel configured' };
+  if (!channelId) return { ok: true, skipped: 'no donations channel configured' };
   try {
     const channel = await client.channels.fetch(channelId);
     if (!channel || channel.type !== ChannelType.GuildText) {
-      return { ok: false, error: `Rake channel ${channelId} is not a text channel` };
+      return { ok: false, error: `Donations channel ${channelId} is not a text channel` };
     }
     const message = await channel.send({ content, allowedMentions: { parse: [] } });
     return { ok: true, messageId: message.id };
   } catch (err) {
-    console.error('rake post failed:', err.message);
+    console.error('donations post failed:', err.message);
     return { ok: false, error: err.message };
   }
 }
@@ -1540,7 +1540,7 @@ async function handleRakeCommand(interaction) {
   const isAdmin = Boolean(interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild));
 
   if (sub === 'adjust' && !isAdmin) {
-    return respond(interaction, { content: '⚠️ Only someone with **Manage Server** can correct a rake balance.' });
+    return respond(interaction, { content: '⚠️ Only someone with **Manage Server** can correct a donation balance.' });
   }
   if (sub !== 'adjust' && !callerName) {
     return respond(interaction, {
@@ -1557,7 +1557,7 @@ async function handleRakeCommand(interaction) {
   } else if (sub === 'give') {
     entry = { kind: 'give', amount, fromName: callerName, toName: interaction.options.getString('to'), note };
   } else {
-    // A negative adjustment takes rake off someone; a positive one adds it.
+    // A negative adjustment takes donations off someone; a positive one adds it.
     const player = interaction.options.getString('player');
     entry = amount < 0
       ? { kind: 'adjust', amount: Math.abs(amount), fromName: player, note }
@@ -1583,7 +1583,7 @@ async function handleRakeCommand(interaction) {
       ? formatGivePost(entry, after)
       : formatAdjustPost(entry, after);
 
-  // The reply is public, so run in the rake channel it is already the record.
+  // The reply is public, so run in the donations channel it is already the record.
   // Mirroring it there would print the same post twice in a row.
   const plan = rakeMirror({
     commandChannelId: interaction.channelId,
@@ -1592,7 +1592,7 @@ async function handleRakeCommand(interaction) {
   let suffix = plan.hint;
   if (plan.shouldMirror) {
     const posted = await postToRakeChannel(post);
-    if (!posted.ok) suffix = `\n_(couldn't post to the rake channel: ${posted.error})_`;
+    if (!posted.ok) suffix = `\n_(couldn't post to the donations channel: ${posted.error})_`;
   }
 
   return respond(interaction, { content: `${post}${suffix}` });
@@ -2020,7 +2020,7 @@ client.on('interactionCreate', async (interaction) => {
     'setup-roles': handleSetupRolesCommand,
     finish: handleFinishCommand,
     help: handleHelpCommand,
-    rake: handleRakeCommand,
+    donations: handleRakeCommand,
     mute: (i) => handleMuteCommand(i, true),
     unmute: (i) => handleMuteCommand(i, false),
   };

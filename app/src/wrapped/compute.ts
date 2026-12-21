@@ -45,7 +45,7 @@ export interface PlayerYear {
 }
 
 const normName = (n: string) => n.trim().replace(/\s+/g, ' ').toLowerCase();
-const isRakeName = (k: string) => k === 'rake';
+const isRakeName = (k: string) => k === 'rake' || k === 'donation' || k === 'donations';
 const ts = (t: number | string | undefined | null) =>
   t == null ? NaN : typeof t === 'number' ? t : new Date(t).getTime();
 

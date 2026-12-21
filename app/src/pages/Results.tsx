@@ -236,7 +236,7 @@ export function Results() {
             <div className="space-y-3">
               <div>
                 <label htmlFor="rake-amount" className="block text-sm font-medium text-text-secondary mb-1">
-                  Rake amount
+                  Donation amount
                 </label>
                 <input
                   id="rake-amount"
@@ -277,14 +277,14 @@ export function Results() {
           ) : (
             <div className="flex items-center justify-between gap-3">
               <p className="text-sm text-text-secondary">
-                🧾 Rake:{' '}
+                🧾 Donations:{' '}
                 <span className="font-semibold text-text-primary tabular-nums">{formatCurrency(totals.rake)}</span>
                 {totals.rake > 0 && summary && (
                   <> — held by <span className="font-semibold text-text-primary">{summary.rake?.holderName}</span></>
                 )}
               </p>
               <button onClick={openRakeEditor} className="btn-secondary text-sm px-3 py-1.5">
-                Edit rake
+                Edit donations
               </button>
             </div>
           )}
